@@ -1,0 +1,46 @@
+#!/bin/bash
+# Runs the MPI versions listed in VERSIONS with the numbers of processes in PROCS.
+# The sequential reference time was measured in step 1 (mean 40.51 s on nodo.q),
+# so the sequential part is commented out: gcc cannot build code that uses MPI.
+# Usage (on Wilma):  sbatch mpi.sub
+# Output in:         slurm-NUMBER.out
+#
+# To use the other queue, change nodo.q to new-nodo.q in the --partition line.
+
+#SBATCH -N 1                    # 1 computer (node)
+#SBATCH -n 12                   # up to 12 MPI processes on that node
+#SBATCH --exclusive             # the node is only for us -> reliable times
+#SBATCH --partition=nodo.q      # queue where the job runs
+
+# Numbers of processes to test
+PROCS="1 2 4 6 8 12"
+
+# Versions to test: exec_mpi (communicates every batch), exec_epoch (every epoch)
+VERSIONS="exec_mpi exec_epoch"
+
+# 1) Load the compiler and OpenMPI (check the exact names with: module avail)
+module load gcc/13.2.1
+module load openmpi/4.1.1
+
+# 2) Build the MPI versions with the Makefile
+make clean
+make mpi
+make epoch
+
+# 3) Original sequential version (already measured in step 1)
+#echo "=============================="
+#echo "SEQUENTIAL"
+#echo "=============================="
+#./exec_seq
+
+# 4) Each MPI version with different numbers of processes
+for v in $VERSIONS
+do
+    for p in $PROCS
+    do
+        echo "=============================="
+        echo "$v: MPI with $p processes"
+        echo "=============================="
+        mpirun -np $p ./$v
+    done
+done
